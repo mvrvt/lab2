@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstddef> // std::size_t
-#include <memory>  // std::unique_ptr, std::make_unique
+#include <memory>  // std::unique_ptr, std::make_unique, std::addressof()
 #include <utility> // std::move, std::swap
 #include <ostream> // std::ostream
 #include <string>
@@ -371,6 +371,9 @@ public:
     }
 
 private:
+    template <typename, typename>
+    friend class BinarySearchTree;
+
     void CheckNotEmpty() const {
         if (size_ == 0)
             throw EmptyCollection("BinarySearchTree: tree is empty");
@@ -402,9 +405,19 @@ private:
     }
 
     // Поиск без рекурсии: O(h).
-    const Node* FindNode(const T& value) const {
+    const Node* FindNode(const T& value) const { // FindNode() получает узел для чтения
+        return FindNodeFrom<const Node>(root_.get(), value);
+    }
+
+    T* FindMutableValue(const T& value) { // FindMutableValue() получает адрес хранимой записи для изменения
+        Node* node = FindNodeFrom(root_.get(), value);
+        return node == nullptr ? nullptr : std::addressof(node->value);
+    }
+
+    // Поиск без рекурсии: O(h).
+    template <typename NodeType>
+    static NodeType* FindNodeFrom(NodeType* node, const T& value) {
         RequireFiniteValue(value);
-        const Node* node = root_.get();
         while (node != nullptr) {
             if (value < node->value)
                 node = node->left.get();
@@ -415,6 +428,7 @@ private:
         }
         return nullptr;
     }
+
 
     template <typename NodePtr, typename Func>
     static void TraverseNodes(NodePtr root, const TraversalSteps& steps, Func visit) {

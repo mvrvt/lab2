@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <memory> //std::addressof
 
 // Вариант BinarySearchTree<TKey, TValue> для поиска по отдельному ключу.
 // Узлы и алгоритмы берутся из BinarySearchTree<T>.
@@ -34,6 +35,16 @@ public:
 
     const TValue& Get(const TKey& key) const {
         return tree_.Find(Entry(key)).value.value();
+    }
+
+    TValue* TryGet(const TKey& key) {
+        Entry* entry = tree_.FindMutableValue(Entry(key));
+        return entry == nullptr ? nullptr : std::addressof(entry->value.value());
+    }
+
+    const TValue* TryGet(const TKey& key) const {
+        const auto* node = tree_.FindNode(Entry(key));
+        return node == nullptr ? nullptr : std::addressof(node->GetValue().value.value());
     }
 
     void Add(const TKey& key, const TValue& value) {

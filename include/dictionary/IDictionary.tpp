@@ -1,3 +1,8 @@
+#ifndef LAB2_IDICTIONARY_TPP
+#define LAB2_IDICTIONARY_TPP
+
+#include "IDictionary.hpp"
+
 #include <stdexcept>
 
 template <typename TKey, typename TValue>
@@ -12,3 +17,5 @@ const TValue& IDictionary<TKey, TValue>::Get(const TKey& key) const {
         throw std::out_of_range("IDictionary::Get: key not found");
     return *value;
 }
+
+#endif

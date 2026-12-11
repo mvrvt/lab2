@@ -1,4 +1,5 @@
-#pragma once
+#ifndef LAB2_IDICTIONARY_HPP
+#define LAB2_IDICTIONARY_HPP
 
 #include <cstddef>
 #include <optional>
@@ -22,3 +23,4 @@ public:
 };
 
 #include "IDictionary.tpp"
+#endif
