@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstddef> // std::size_t
-#include <memory>  // std::unique_ptr, std::make_unique, std::addressof()
+#include <memory>  // std::unique_ptr, std::make_unique, std::addressof
 #include <utility> // std::move, std::swap
 #include <ostream> // std::ostream
 #include <string>

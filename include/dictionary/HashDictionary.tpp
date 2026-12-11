@@ -59,8 +59,7 @@ const TValue* HashDictionary<TKey, TValue, THash>::TryGet(const TKey& key) const
 }
 
 template <typename TKey, typename TValue, typename THash>
-void HashDictionary<TKey, TValue, THash>::Add(
-    const TKey& key, const TValue& value) {
+void HashDictionary<TKey, TValue, THash>::Add(const TKey& key, const TValue& value) {
     if (TryGet(key) != nullptr) {
         throw std::invalid_argument("HashDictionary::Add: key already exists");
     }
@@ -89,7 +88,7 @@ void HashDictionary<TKey, TValue, THash>::Remove(const TKey& key) {
 
     for (const Entry& entry : bucket) {
         if (entry.key == key) {
-            if (capacity > initial_capacity_ && count_ - 1 <= capacity / 4) {
+            if (capacity > initial_capacity_ && count_ - 1 <= capacity / 4) { 
                 Buckets smaller = RebuildBuckets(capacity / 2, std::addressof(entry));
                 buckets_.Swap(smaller);
             } else {
@@ -105,8 +104,7 @@ void HashDictionary<TKey, TValue, THash>::Remove(const TKey& key) {
 
 template <typename TKey, typename TValue, typename THash>
 typename HashDictionary<TKey, TValue, THash>::Buckets
-HashDictionary<TKey, TValue, THash>::RebuildBuckets(
-    std::size_t capacity, const Entry* excluded) const {
+HashDictionary<TKey, TValue, THash>::RebuildBuckets(std::size_t capacity, const Entry* excluded) const {
     Buckets result(capacity);
     for (const Bucket& bucket : buckets_) {
         for (const Entry& entry : bucket) {

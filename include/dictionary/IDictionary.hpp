@@ -7,10 +7,10 @@
 template <typename TKey, typename TValue>
 class IDictionary {
 public:
-    virtual ~IDictionary() = default; //TODO: Разве это правильный элемент интерфейса?
+    virtual ~IDictionary() = default; 
     
     virtual std::size_t GetCount() const = 0;
-    virtual std::optional<std::size_t> GetCapacity() const = 0;
+    virtual std::optional<std::size_t> GetCapacity() const = 0; 
 
     virtual void Add(const TKey& key, const TValue& value) = 0;
     virtual void Remove(const TKey& key) = 0;

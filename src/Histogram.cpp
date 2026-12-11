@@ -14,15 +14,15 @@ bool YearRange::operator<(const YearRange& other) const {
     return last_year < other.last_year;
 }
 
-bool YearRange::operator==(const YearRange& other) const {
+bool YearRange::operator==(const YearRange& other) const { 
     return first_year == other.first_year && last_year == other.last_year;
 }
 
-namespace {
+namespace { 
 
 struct YearRangeHash {
     std::size_t operator()(const YearRange& range) const {
-        return std::hash<int>{}(range.first_year);
+        return std::hash<int>{}(range.first_year); 
     }
 };
 
@@ -64,7 +64,7 @@ HistogramResult BuildHistogram(const Sequence<Student>& students,
             continue;
         }
 
-        const auto index = static_cast<std::size_t>((year - settings.first_year) / settings.width);
+        const auto index = static_cast<std::size_t>((year - settings.first_year) / settings.width); // вычисление интервала для данного year.
         const YearRange& range = result.ranges[index];
 
         if (auto* count = result.counts->TryGet(range)) {

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cstddef>
-#include <optional>
-#include <stdexcept>
+#include <cstddef> // std::size_t
+#include <optional> // std::optional
+#include <stdexcept> // исключения
 #include <memory> //std::addressof
 
 // Вариант BinarySearchTree<TKey, TValue> для поиска по отдельному ключу.

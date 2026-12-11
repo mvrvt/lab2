@@ -35,7 +35,7 @@ TValue* AvlDictionary<TKey, TValue>::TryGet(const TKey& key) {
 }
 
 template <typename TKey, typename TValue>
-const TValue* AvlDictionary<TKey, TValue>::TryGet(const TKey& key) const {
+const TValue* AvlDictionary<TKey, TValue>::TryGet(const TKey& key) const { 
     return tree_.TryGet(key);
 }
 

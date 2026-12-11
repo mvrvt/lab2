@@ -28,10 +28,9 @@ using HistogramCounts = IDictionary<YearRange, std::size_t>;
 
 struct HistogramResult {
     DynamicArray<YearRange> ranges;
-    std::unique_ptr<HistogramCounts> counts;
+    std::unique_ptr<HistogramCounts> counts; 
     std::size_t outside_count = 0;
 };
 
-HistogramResult BuildHistogram(const Sequence<Student>& students,
-                               const HistogramSettings& settings,
+HistogramResult BuildHistogram(const Sequence<Student>& students, const HistogramSettings& settings,
                                HistogramBackend backend);
