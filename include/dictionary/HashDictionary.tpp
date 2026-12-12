@@ -21,8 +21,8 @@ HashDictionary<TKey, TValue, THash>::HashDictionary(
 }
 
 template <typename TKey, typename TValue, typename THash>
-std::size_t HashDictionary<TKey, TValue, THash>::GetCount() const {
-    return count_;
+auto HashDictionary<TKey, TValue, THash>::GetCount() const -> CountType {
+    return this->ToCountType(count_);
 }
 
 template <typename TKey, typename TValue, typename THash>

@@ -7,9 +7,11 @@
 template <typename TKey, typename TValue>
 class IDictionary {
 public:
+    using CountType = unsigned long;
+
     virtual ~IDictionary() = default; 
     
-    virtual std::size_t GetCount() const = 0;
+    virtual CountType GetCount() const = 0;
     virtual std::optional<std::size_t> GetCapacity() const = 0; 
 
     virtual void Add(const TKey& key, const TValue& value) = 0;
@@ -20,6 +22,9 @@ public:
 
     bool ContainsKey(const TKey& key) const;
     const TValue& Get(const TKey& key) const;
+
+protected:
+    static CountType ToCountType(std::size_t count);
 };
 
 #include "IDictionary.tpp"

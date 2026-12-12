@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 template <typename TKey, typename TValue>
-std::size_t AvlDictionary<TKey, TValue>::GetCount() const {
-    return tree_.GetCount();
+auto AvlDictionary<TKey, TValue>::GetCount() const -> CountType {
+    return this->ToCountType(tree_.GetCount());
 }
 
 template <typename TKey, typename TValue>

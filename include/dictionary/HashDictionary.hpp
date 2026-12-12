@@ -18,7 +18,9 @@ public:
     HashDictionary(const HashDictionary&) = delete;
     HashDictionary& operator=(const HashDictionary&) = delete;
 
-    std::size_t GetCount() const override;
+    using CountType = typename IDictionary<TKey, TValue>::CountType;
+
+    CountType GetCount() const override;
     std::optional<std::size_t> GetCapacity() const override;
 
     void Add(const TKey& key, const TValue& value) override;
