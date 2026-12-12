@@ -6,6 +6,7 @@
 #include "histogram/Histogram.hpp"
 #include "lab2_files/ArraySequence.hpp"
 
+class wxCheckBox;
 class wxChoice;
 class wxCommandEvent;
 class wxSpinCtrl;
@@ -18,7 +19,7 @@ public:
 private:
     HistogramSettings ReadSettings() const;
     MutableArraySequence<Student> ReadStudents() const;
-    void ShowHistogram(const HistogramResult& result);
+    void ShowHistogram(const Histogram& histogram);
 
     void OnGenerate(wxCommandEvent& event);
     void OnBuild(wxCommandEvent& event);
@@ -28,6 +29,9 @@ private:
     wxSpinCtrl* first_year_;
     wxSpinCtrl* last_year_;
     wxSpinCtrl* width_;
+    wxChoice* partition_mode_;
+    wxTextCtrl* custom_bounds_;
+    wxCheckBox* include_last_boundary_;
     wxSpinCtrl* generation_count_;
     wxChoice* backend_;
     wxScrolledWindow* chart_;

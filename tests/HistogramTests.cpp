@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <stdexcept>
@@ -20,43 +21,43 @@ TEST_P(HistogramTest, CountsIntervalsAndOutOfRangeYears) {
         Student(7, {}, {}, 2005),
     };
     const MutableListSequence<Student> students(data, 7);
-    const auto result = BuildHistogram(students, {2000, 2016, 5}, GetParam());
+    const Histogram histogram(students, {2000, 2016, 5}, GetParam());
 
-    const std::array<YearRange, 4> ranges{{{2000, 2004}, {2005, 2009},
-                                          {2010, 2014}, {2015, 2016}}};
+    const std::array<int, 5> boundaries{2000, 2005, 2010, 2015, 2017};
     const std::array<std::size_t, 4> counts{2, 2, 0, 1};
-    ASSERT_EQ(result.ranges.GetCount(), ranges.size());
-    ASSERT_NE(result.counts, nullptr);
-    EXPECT_EQ(result.counts->GetCount(), ranges.size());
-    for (std::size_t index = 0; index < ranges.size(); ++index) {
+    const auto& partition = histogram.GetPartition();
+    EXPECT_FALSE(partition.include_last_boundary);
+    EXPECT_EQ(partition.GetLastIncludedYear(), 2016);
+    EXPECT_TRUE(std::equal(partition.boundaries.begin(), partition.boundaries.end(),
+                           boundaries.begin(), boundaries.end()));
+    ASSERT_EQ(partition.GetIntervalCount(), counts.size());
+    for (std::size_t index = 0; index < counts.size(); ++index) {
         SCOPED_TRACE(index);
-        EXPECT_EQ(result.ranges[index].first_year, ranges[index].first_year);
-        EXPECT_EQ(result.ranges[index].last_year, ranges[index].last_year);
-        EXPECT_EQ(result.counts->Get(ranges[index]), counts[index]);
+        EXPECT_EQ(histogram.GetFrequency(index), counts[index]);
     }
-    EXPECT_EQ(result.outside_count, 2U);
+    EXPECT_EQ(histogram.GetOutsideCount(), 2U);
 }
 
 TEST_P(HistogramTest, KeepsZeroCountsForEmptyInput) {
     const MutableArraySequence<Student> empty;
-    const auto result = BuildHistogram(empty, {2000, 2016, 5}, GetParam());
+    const Histogram histogram(empty, {2000, 2016, 5}, GetParam());
 
-    ASSERT_EQ(result.ranges.GetCount(), 4U);
-    ASSERT_NE(result.counts, nullptr);
-    EXPECT_EQ(result.outside_count, 0U);
-    for (const auto& range : result.ranges) {
-        EXPECT_EQ(result.counts->Get(range), 0U);
+    ASSERT_EQ(histogram.GetPartition().GetIntervalCount(), 4U);
+    EXPECT_EQ(histogram.GetOutsideCount(), 0U);
+    for (std::size_t index = 0; index < histogram.GetPartition().GetIntervalCount(); ++index) {
+        EXPECT_EQ(histogram.GetFrequency(index), 0U);
     }
 }
 
 TEST_P(HistogramTest, IncludesBothEndpointsForSingleYear) {
     const Student student(1, {}, {}, 2000);
     const MutableArraySequence<Student> single(&student, 1);
-    const auto result = BuildHistogram(single, {2000, 2000, 5}, GetParam());
+    const Histogram histogram(single, {2000, 2000, 5}, GetParam());
 
-    ASSERT_EQ(result.ranges.GetCount(), 1U);
-    ASSERT_NE(result.counts, nullptr);
-    EXPECT_EQ(result.counts->Get({2000, 2000}), 1U);
+    ASSERT_EQ(histogram.GetPartition().GetIntervalCount(), 1U);
+    EXPECT_EQ(histogram.GetPartition().boundaries.GetFirst(), 2000);
+    EXPECT_EQ(histogram.GetPartition().boundaries.GetLast(), 2001);
+    EXPECT_EQ(histogram.GetFrequency(0), 1U);
 }
 
 TEST_P(HistogramTest, RejectsInvalidSettings) {
@@ -70,8 +71,53 @@ TEST_P(HistogramTest, RejectsInvalidSettings) {
     for (const auto& settings : invalid) {
         SCOPED_TRACE(testing::Message() << settings.first_year << '-' << settings.last_year
                                        << ", width " << settings.width);
-        EXPECT_THROW(BuildHistogram(empty, settings, GetParam()), std::invalid_argument);
+        EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
     }
+}
+
+TEST_P(HistogramTest, CountsUnequalIntervalsAtBothKindsOfRightBoundary) {
+    const Student data[] = {
+        Student(1, {}, {}, 1999), Student(2, {}, {}, 2000),
+        Student(3, {}, {}, 2002), Student(4, {}, {}, 2003),
+        Student(5, {}, {}, 2009), Student(6, {}, {}, 2010),
+        Student(7, {}, {}, 2016), Student(8, {}, {}, 2017),
+    };
+    const MutableArraySequence<Student> students(data, 8);
+    const int boundaries[] = {2000, 2003, 2010, 2016};
+    HistogramSettings settings{2000, 2016, 5,
+                               YearPartition{DynamicArray<int>(boundaries, 4), true}};
+
+    for (const bool include_last : {false, true}) {
+        SCOPED_TRACE(include_last);
+        settings.custom_partition->include_last_boundary = include_last;
+        const Histogram histogram(students, settings, GetParam());
+
+        ASSERT_EQ(histogram.GetPartition().GetIntervalCount(), 3U);
+        EXPECT_EQ(histogram.GetPartition().GetLastIncludedYear(), include_last ? 2016 : 2015);
+        EXPECT_EQ(histogram.GetFrequency(0), 2U);
+        EXPECT_EQ(histogram.GetFrequency(1), 2U);
+        EXPECT_EQ(histogram.GetFrequency(2), include_last ? 2U : 1U);
+        EXPECT_EQ(histogram.GetOutsideCount(), include_last ? 2U : 3U);
+    }
+}
+
+TEST_P(HistogramTest, ValidatesCustomBoundaries) {
+    const MutableArraySequence<Student> empty;
+    HistogramSettings settings{2000, 2016, 5, YearPartition{}};
+    auto& partition = *settings.custom_partition;
+
+    EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
+    partition.boundaries.Append(2000);
+    EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
+    partition.boundaries.Append(2000);
+    EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
+    partition.boundaries[1] = 1999;
+    EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
+
+    partition.boundaries[1] = Person::kMaxBirthYear + 1;
+    EXPECT_NO_THROW(Histogram(empty, settings, GetParam()));
+    partition.include_last_boundary = true;
+    EXPECT_THROW(Histogram(empty, settings, GetParam()), std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(

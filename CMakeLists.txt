@@ -8,8 +8,16 @@ target_include_directories(lab2_core PUBLIC include benchmarks)
 option(LAB2_BUILD_GUI "Build the wxWidgets application" ON)
 if(LAB2_BUILD_GUI)
     find_package(wxWidgets REQUIRED COMPONENTS core base)
+    find_program(LAB2_GNUPLOT_EXECUTABLE NAMES gnuplot PATHS /opt/homebrew/bin /usr/local/bin)
+    if(NOT LAB2_GNUPLOT_EXECUTABLE)
+        set(LAB2_GNUPLOT_EXECUTABLE gnuplot)
+    endif()
     add_executable(lab2 MACOSX_BUNDLE src/main.cpp src/ui/MainFrame.cpp)
     target_link_libraries(lab2 PRIVATE lab2_core wxWidgets::wxWidgets)
+    target_compile_definitions(lab2 PRIVATE
+        LAB2_BENCHMARK_DIR="${CMAKE_CURRENT_SOURCE_DIR}/benchmarks"
+        LAB2_GNUPLOT_EXECUTABLE="${LAB2_GNUPLOT_EXECUTABLE}"
+    )
 endif()
 
 

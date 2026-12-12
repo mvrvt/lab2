@@ -60,6 +60,29 @@ TEST(BenchmarkTest, ExportsThreeCsvRowsWithDecimalPoints) {
     EXPECT_EQ(output.str(), expected);
 }
 
+TEST(BenchmarkTest, ComparesCustomIntervalsAndExportsTheirBoundaries) {
+    const Student student(1, {}, {}, 2016);
+    const MutableArraySequence<Student> students(&student, 1);
+    const int boundaries[] = {2000, 2003, 2010, 2016};
+    const HistogramSettings settings{2000, 2016, 5,
+                                     YearPartition{DynamicArray<int>(boundaries, 4), true}};
+    auto result = RunBenchmark(students, settings);
+    for (auto& row : result.rows) {
+        row.avl_us = 1.0;
+        row.hash_us = 2.0;
+    }
+
+    std::ostringstream output;
+    WriteBenchmarkCsv(output, result);
+    const std::string row = ",1,2000,2016,," + std::to_string(kBenchmarkRuns)
+        + ",1.000,2.000,2000 2003 2010 2016,1\n";
+    const std::string expected =
+        "order,students,first_year,last_year,interval_width,repetitions,avl_us,hash_us,"
+        "interval_bounds,last_boundary_included\n"
+        "ascending" + row + "descending" + row + "shuffled" + row;
+    EXPECT_EQ(output.str(), expected);
+}
+
 TEST(BenchmarkTest, ReportsCsvWriteFailure) {
     std::ostringstream output;
     output.setstate(std::ios::badbit);

@@ -24,7 +24,7 @@ public:
     const TValue& Get(const TKey& key) const;
 
 protected:
-    static CountType ToCountType(std::size_t count);
+    static CountType ToCountType(std::size_t count); 
 };
 
 #include "IDictionary.tpp"
