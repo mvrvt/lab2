@@ -26,7 +26,6 @@ struct HistogramSettings {
 
 enum class HistogramBackend { kAvl, kHash };
 
-// Каждый ключ это индекс интервала в итоговом partition.
 using HistogramCounts = IDictionary<std::size_t, std::size_t>;
 
 class Histogram {
