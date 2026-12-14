@@ -1,0 +1,4 @@
+order,students,first_year,last_year,interval_width,repetitions,avl_us,hash_us
+ascending,100000,2000,2016,5,7,626.708,560.833
+descending,100000,2000,2016,5,7,602.666,572.333
+shuffled,100000,2000,2016,5,7,1350.667,1170.916

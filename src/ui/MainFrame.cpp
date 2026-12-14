@@ -1,11 +1,12 @@
 #include "MainFrame.hpp"
 
 #include "Benchmark.hpp"
+#include "types/StudentData.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #include <wx/checkbox.h>
 #include <wx/choice.h>
 #include <wx/dialog.h>
+#include <wx/dnd.h>
 #include <wx/file.h>
 #include <wx/gauge.h>
 #include <wx/log.h>
@@ -40,19 +42,6 @@ wxSpinCtrl* AddNumberField(wxWindow* parent, wxSizer& sizer, const wxString& lab
     return field;
 }
 
-int ParseYearToken(const std::string& token, int max_year) {
-    int year = 0;
-    const char* end = token.data() + token.size();
-    const auto parsed = std::from_chars(token.data(), end, year);
-    if (parsed.ec != std::errc{} || parsed.ptr != end ||
-        year < Person::kMinBirthYear || year > max_year) {
-        throw std::invalid_argument(
-            "Укажи целые годы от " + std::to_string(Person::kMinBirthYear) +
-            " до " + std::to_string(max_year) + ".");
-    }
-    return year;
-}
-
 wxString OrderLabel(InputOrder order) {
     switch (order) {
     case InputOrder::kAscending: return wxString::FromUTF8("По возрастанию");
@@ -61,6 +50,22 @@ wxString OrderLabel(InputOrder order) {
     }
     return wxEmptyString;
 }
+
+class StudentFileDropTarget final : public wxFileDropTarget {
+public:
+    explicit StudentFileDropTarget(wxTextCtrl& field) : field_(field) {}
+
+    bool OnDropFiles(wxCoord, wxCoord, const wxArrayString& files) override {
+        if (files.GetCount() != 1) {
+            return false;
+        }
+        field_.ChangeValue(files[0]);
+        return true;
+    }
+
+private:
+    wxTextCtrl& field_;
+};
 
 std::filesystem::path ExportBenchmark(const BenchmarkResult& result) {
     const auto directory = std::filesystem::u8path(LAB2_BENCHMARK_DIR);
@@ -115,7 +120,7 @@ std::filesystem::path ExportBenchmark(const BenchmarkResult& result) {
     return png_path;
 }
 
-void ShowBenchmark(wxWindow* parent, const BenchmarkResult& result) {
+void ShowBenchmark(wxWindow* parent, const BenchmarkResult& result, const wxString& source) {
     wxDialog dialog(parent, wxID_ANY, wxString::FromUTF8("Сравнение AVL и хеш-таблицы"));
     auto* layout = new wxBoxSizer(wxVERTICAL);
     const auto student_count = static_cast<unsigned long long>(result.student_count);
@@ -127,6 +132,10 @@ void ShowBenchmark(wxWindow* parent, const BenchmarkResult& result) {
                            student_count, result.settings.first_year, result.settings.last_year,
                            result.settings.width);
     layout->Add(new wxStaticText(&dialog, wxID_ANY, summary), 0, wxALL, 12);
+    if (!source.empty()) {
+        layout->Add(new wxStaticText(&dialog, wxID_ANY, wxString::FromUTF8("Файл ") + source),
+                    0, wxLEFT | wxRIGHT | wxBOTTOM, 12);
+    }
 
     auto* table = new wxFlexGridSizer(3, 8, 20);
     table->Add(new wxStaticText(&dialog, wxID_ANY, wxString::FromUTF8("Порядок")));
@@ -180,10 +189,17 @@ MainFrame::MainFrame()
     auto* output = new wxBoxSizer(wxVERTICAL);
 
     inputs->Add(new wxStaticText(panel, wxID_ANY,
-        wxString::FromUTF8("Годы рождения, по одному на студента")), 0, wxBOTTOM, 6);
-    years_ = new wxTextCtrl(panel, wxID_ANY, "2000\n2004\n2005\n2015\n2017",
-                            wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE);
-    inputs->Add(years_, 1, wxEXPAND | wxBOTTOM, 12);
+        wxString::FromUTF8("Студенты · год рождения, ФИО и группа")), 0, wxBOTTOM, 6);
+    const auto example = wxString::FromUTF8(
+        "2000    Иванов Иван Петрович    Б23-504\n"
+        "2004    Петрова Анна Ивановна    Б24-101\n"
+        "2005    Кузнецов Кирилл Сергеевич    Б22-303\n"
+        "2015    Орлова Мария Олеговна    Б25-527\n"
+        "2017    Волков Максим Дмитриевич    Б21-202");
+    student_input_ = new wxTextCtrl(panel, wxID_ANY, example,
+                                    wxDefaultPosition, wxDefaultSize,
+                                    wxTE_MULTILINE | wxTE_WORDWRAP);
+    inputs->Add(student_input_, 1, wxEXPAND | wxBOTTOM, 12);
 
     const auto add_settings_grid = [inputs] {
         auto* grid = new wxFlexGridSizer(2, 6, 12);
@@ -247,6 +263,16 @@ MainFrame::MainFrame()
     auto* compare = new wxButton(panel, wxID_ANY, wxString::FromUTF8("Сравнить"));
     actions->Add(compare);
     inputs->Add(actions, 0);
+    auto* file_actions = new wxBoxSizer(wxHORIZONTAL);
+    benchmark_file_ = new wxTextCtrl(panel, wxID_ANY, "data/students-100000.txt",
+                                     wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+    benchmark_file_->SetHint(wxString::FromUTF8("Путь к файлу со студентами"));
+    benchmark_file_->SetToolTip(wxString::FromUTF8("Перетащи файл или вставь его полный путь"));
+    benchmark_file_->SetDropTarget(new StudentFileDropTarget(*benchmark_file_));
+    file_actions->Add(benchmark_file_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
+    auto* compare_file = new wxButton(panel, wxID_ANY, wxString::FromUTF8("Сравнить файл"));
+    file_actions->Add(compare_file, 0, wxALIGN_CENTER_VERTICAL);
+    inputs->Add(file_actions, 0, wxEXPAND | wxTOP, 8);
 
     output->Add(new wxStaticText(panel, wxID_ANY, wxString::FromUTF8("Гистограмма")),
                 0, wxBOTTOM, 6);
@@ -258,8 +284,8 @@ MainFrame::MainFrame()
     chart_->SetSizer(rows);
     output->Add(chart_, 1, wxEXPAND);
 
-    layout->Add(inputs, 1, wxEXPAND | wxALL, 12);
-    layout->Add(output, 1, wxEXPAND | wxALL, 12);
+    layout->Add(inputs, 3, wxEXPAND | wxALL, 12);
+    layout->Add(output, 2, wxEXPAND | wxALL, 12);
     panel->SetSizer(layout);
 
     auto* frame_sizer = new wxBoxSizer(wxVERTICAL);
@@ -279,6 +305,8 @@ MainFrame::MainFrame()
     generate->Bind(wxEVT_BUTTON, &MainFrame::OnGenerate, this);
     build->Bind(wxEVT_BUTTON, &MainFrame::OnBuild, this);
     compare->Bind(wxEVT_BUTTON, &MainFrame::OnCompare, this);
+    compare_file->Bind(wxEVT_BUTTON, &MainFrame::OnCompareFile, this);
+    benchmark_file_->Bind(wxEVT_TEXT_ENTER, &MainFrame::OnCompareFile, this);
 }
 
 HistogramSettings MainFrame::ReadSettings() const {
@@ -293,40 +321,27 @@ HistogramSettings MainFrame::ReadSettings() const {
         std::istringstream input(text);
         std::string token;
         while (input >> token) {
-            custom.boundaries.Append(ParseYearToken(token, max_year));
+            custom.boundaries.Append(ParseBirthYear(token, max_year));
         }
     }
     return settings;
 }
 
-MutableArraySequence<Student> MainFrame::ReadStudents() const {
-    MutableArraySequence<Student> students;
-    std::istringstream input(years_->GetValue().ToStdString(wxConvUTF8));
-    std::string token;
-
-    while (input >> token) {
-        Student student;
-        student.birth_year = ParseYearToken(token, Person::kMaxBirthYear);
-        students.Append(student);
-    }
-
-    return students;
+MutableArraySequence<Student> MainFrame::ReadStudentInput() const {
+    std::istringstream input(student_input_->GetValue().ToStdString(wxConvUTF8));
+    return ReadStudents(input);
 }
 
 void MainFrame::OnGenerate(wxCommandEvent&) {
     try {
         const auto partition = BuildYearPartition(ReadSettings());
         std::mt19937 random{std::random_device{}()};
-        std::uniform_int_distribution<int> year(partition.boundaries.GetFirst(),
-                                                 partition.GetLastIncludedYear());
+        const auto students = GenerateStudents(generation_count_->GetValue(),
+                                               partition.boundaries.GetFirst(),
+                                               partition.GetLastIncludedYear(), random);
         std::ostringstream text;
-        const int count = generation_count_->GetValue();
-        for (int i = 0; i < count; ++i) {
-            text << year(random) << '\n';
-        }
-
-        const std::string generated = text.str();
-        years_->SetValue(wxString::FromUTF8(generated.c_str()));
+        WriteStudents(text, students);
+        student_input_->ChangeValue(wxString::FromUTF8(text.str()));
         chart_->GetSizer()->Clear(true);
         chart_->FitInside();
         SetStatusText(wxString::FromUTF8("Новый список готов к подсчёту"));
@@ -338,7 +353,7 @@ void MainFrame::OnGenerate(wxCommandEvent&) {
 
 void MainFrame::OnBuild(wxCommandEvent&) {
     try {
-        const auto students = ReadStudents();
+        const auto students = ReadStudentInput();
         const auto backend = backend_->GetSelection() == 0
             ? HistogramBackend::kAvl : HistogramBackend::kHash;
         ShowHistogram(Histogram(students, ReadSettings(), backend));
@@ -350,17 +365,50 @@ void MainFrame::OnBuild(wxCommandEvent&) {
 
 void MainFrame::OnCompare(wxCommandEvent&) {
     try {
-        const auto students = ReadStudents();
-        const auto settings = ReadSettings();
-        const auto result = [&] {
-            const wxBusyCursor busy;
-            return RunBenchmark(students, settings);
-        }();
-        ShowBenchmark(this, result);
+        CompareStudents(ReadStudentInput());
     } catch (const std::exception& error) {
         wxMessageBox(wxString::FromUTF8(error.what()),
                      wxString::FromUTF8("Ошибка сравнения"), wxOK | wxICON_ERROR, this);
     }
+}
+
+void MainFrame::OnCompareFile(wxCommandEvent&) {
+    try {
+        const auto selected = benchmark_file_->GetValue();
+        if (selected.empty()) {
+            throw std::invalid_argument("Перетащи файл в поле или вставь его полный путь.");
+        }
+        const auto requested = std::filesystem::u8path(selected.ToStdString(wxConvUTF8));
+        const auto path = std::filesystem::u8path(LAB2_BENCHMARK_DIR) / requested;
+        const auto students = [&] {
+            const wxBusyCursor busy;
+            std::ifstream input(path, std::ios::binary);
+            if (!input) {
+                throw std::runtime_error("Не удалось открыть файл\n" + path.u8string());
+            }
+            return ReadStudents(input);
+        }();
+        if (students.GetLength() == 0) {
+            throw std::invalid_argument("В файле нет записей о студентах.");
+        }
+        SetStatusText(wxString::Format(wxString::FromUTF8("Файл прочитан · студентов %llu"),
+            static_cast<unsigned long long>(students.GetLength())));
+        CompareStudents(students, wxString::FromUTF8(path.filename().u8string()));
+    } catch (const std::exception& error) {
+        const auto message = wxString::FromUTF8(error.what());
+        SetStatusText(message.BeforeFirst('\n'));
+        wxMessageBox(message, wxString::FromUTF8("Ошибка сравнения файла"),
+                     wxOK | wxICON_ERROR, this);
+    }
+}
+
+void MainFrame::CompareStudents(const Sequence<Student>& students, const wxString& source) {
+    const auto settings = ReadSettings();
+    const auto result = [&] {
+        const wxBusyCursor busy;
+        return RunBenchmark(students, settings);
+    }();
+    ShowBenchmark(this, result, source);
 }
 
 void MainFrame::ShowHistogram(const Histogram& histogram) {

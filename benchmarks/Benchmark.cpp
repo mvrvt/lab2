@@ -16,7 +16,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 struct TimedHistogram {
-    HistogramResult histogram;
+    Histogram histogram;
     double microseconds;
 };
 
@@ -24,24 +24,28 @@ TimedHistogram TimeBuild(const Sequence<Student>& students,
                          const HistogramSettings& settings,
                          HistogramBackend backend) {
     const auto start = Clock::now();
-    auto histogram = BuildHistogram(students, settings, backend);
+    Histogram histogram(students, settings, backend);
     const auto finish = Clock::now();
 
     const auto elapsed = std::chrono::duration<double, std::micro>(finish - start);
     return {std::move(histogram), elapsed.count()};
 }
 
-bool SameHistogram(const HistogramResult& first, const HistogramResult& second) {
-    if (first.outside_count != second.outside_count ||
-        first.ranges.GetCount() != second.ranges.GetCount() ||
-        first.counts->GetCount() != second.counts->GetCount()) {
+bool SameHistogram(const Histogram& first, const Histogram& second) {
+    const auto& first_partition = first.GetPartition();
+    const auto& second_partition = second.GetPartition();
+    const auto interval_count = first_partition.GetIntervalCount();
+    if (first.GetOutsideCount() != second.GetOutsideCount() ||
+        first_partition.include_last_boundary != second_partition.include_last_boundary ||
+        interval_count != second_partition.GetIntervalCount()) {
         return false;
     }
-
-    for (std::size_t i = 0; i < first.ranges.GetCount(); ++i) {
-        const YearRange& range = first.ranges[i];
-        if (!(range == second.ranges[i]) ||
-            first.counts->Get(range) != second.counts->Get(range)) {
+    if (!std::equal(first_partition.boundaries.begin(), first_partition.boundaries.end(),
+                    second_partition.boundaries.begin(), second_partition.boundaries.end())) {
+        return false;
+    }
+    for (std::size_t i = 0; i < interval_count; ++i) {
+        if (first.GetFrequency(i) != second.GetFrequency(i)) {
             return false;
         }
     }
@@ -116,14 +120,31 @@ BenchmarkResult RunBenchmark(const Sequence<Student>& students,
 void WriteBenchmarkCsv(std::ostream& output, const BenchmarkResult& result) {
     std::ostringstream csv;
     csv.imbue(std::locale::classic());
-    csv << "order,students,first_year,last_year,interval_width,repetitions,avl_us,hash_us\n";
+    const auto& custom = result.settings.custom_partition;
+    csv << "order,students,first_year,last_year,interval_width,repetitions,avl_us,hash_us";
+    if (custom) {
+        csv << ",interval_bounds,last_boundary_included";
+    }
+    csv << '\n';
     csv << std::fixed << std::setprecision(3);
 
     for (const auto& row : result.rows) {
-        csv << CsvOrder(row.order) << ',' << result.student_count << ','
-            << result.settings.first_year << ',' << result.settings.last_year << ','
-            << result.settings.width << ',' << kBenchmarkRuns << ','
-            << row.avl_us << ',' << row.hash_us << '\n';
+        csv << CsvOrder(row.order) << ',' << result.student_count << ',';
+        if (custom) {
+            csv << custom->boundaries.GetFirst() << ',' << custom->GetLastIncludedYear() << ',';
+        } else {
+            csv << result.settings.first_year << ',' << result.settings.last_year << ','
+                << result.settings.width;
+        }
+        csv << ',' << kBenchmarkRuns << ',' << row.avl_us << ',' << row.hash_us;
+        if (custom) {
+            csv << ',' << custom->boundaries.GetFirst();
+            for (std::size_t i = 1; i < custom->boundaries.GetCount(); ++i) {
+                csv << ' ' << custom->boundaries[i];
+            }
+            csv << ',' << custom->include_last_boundary;
+        }
+        csv << '\n';
     }
 
     output << csv.str();

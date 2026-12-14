@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.27)
 project(Lab2 LANGUAGES CXX)
 
-add_library(lab2_core src/Histogram.cpp benchmarks/Benchmark.cpp)
+add_library(lab2_core src/Histogram.cpp src/StudentData.cpp benchmarks/Benchmark.cpp)
 target_compile_features(lab2_core PUBLIC cxx_std_17)
 target_include_directories(lab2_core PUBLIC include benchmarks)
 
@@ -44,6 +44,7 @@ if(BUILD_TESTING)
         tests/DictionaryTests.cpp
         tests/HistogramTests.cpp
         tests/BenchmarkTests.cpp
+        tests/StudentDataTests.cpp
     )
     target_link_libraries(lab2_tests PRIVATE lab2_core GTest::gtest_main)
 

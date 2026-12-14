@@ -18,14 +18,17 @@ public:
 
 private:
     HistogramSettings ReadSettings() const;
-    MutableArraySequence<Student> ReadStudents() const;
+    MutableArraySequence<Student> ReadStudentInput() const;
     void ShowHistogram(const Histogram& histogram);
+    void CompareStudents(const Sequence<Student>& students, const wxString& source = {});
 
     void OnGenerate(wxCommandEvent& event);
     void OnBuild(wxCommandEvent& event);
     void OnCompare(wxCommandEvent& event);
+    void OnCompareFile(wxCommandEvent& event);
 
-    wxTextCtrl* years_;
+    wxTextCtrl* student_input_;
+    wxTextCtrl* benchmark_file_;
     wxSpinCtrl* first_year_;
     wxSpinCtrl* last_year_;
     wxSpinCtrl* width_;

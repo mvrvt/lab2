@@ -8,6 +8,7 @@
 // ========== Пользовательские типы: человек, студент, преподаватель ==========
 // Текстовый вид (через пробел):  id Фамилия Имя год_рождения группа|кафедра
 //   1024 Иванов Иван 2005 Б23-504
+// Список с отчествами для гистограммы читает и записывает StudentData.
 // Каждое поле - одно слово: пробел разделяет поля. Кириллица работает, потому что
 // operator>> для std::string читает байты до пробела, а UTF-8 пробелов не содержит.
 
@@ -34,12 +35,15 @@ struct Person {
 
 struct Student : Person {
     std::string group;
+    std::string patronymic;
 
     Student() = default;
     explicit Student(int new_id, std::string new_last_name = {}, std::string new_first_name = {},
-                     int new_birth_year = 2000, std::string new_group = {})
+                     int new_birth_year = 2000, std::string new_group = {},
+                     std::string new_patronymic = {})
         : Person(new_id, std::move(new_last_name), std::move(new_first_name), new_birth_year),
-          group(std::move(new_group)) {}
+          group(std::move(new_group)),
+          patronymic(std::move(new_patronymic)) {}
 };
 
 struct Teacher : Person {
@@ -63,7 +67,8 @@ inline bool operator==(const Person& a, const Person& b) {
            a.birth_year == b.birth_year;
 }
 inline bool operator==(const Student& a, const Student& b) {
-    return static_cast<const Person&>(a) == static_cast<const Person&>(b) && a.group == b.group;
+    return static_cast<const Person&>(a) == static_cast<const Person&>(b) &&
+           a.group == b.group && a.patronymic == b.patronymic;
 }
 inline bool operator==(const Teacher& a, const Teacher& b) {
     return static_cast<const Person&>(a) == static_cast<const Person&>(b) &&
