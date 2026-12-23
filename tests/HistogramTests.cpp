@@ -1,12 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
+#include <iterator>
 #include <stdexcept>
 
 #include "histogram/Histogram.hpp"
 #include "lab2_files/ArraySequence.hpp"
+#include "lab2_files/DynamicArray.hpp"
 #include "lab2_files/ListSequence.hpp"
 
 namespace {
@@ -23,15 +24,17 @@ TEST_P(HistogramTest, CountsIntervalsAndOutOfRangeYears) {
     const MutableListSequence<Student> students(data, 7);
     const Histogram histogram(students, {2000, 2016, 5}, GetParam());
 
-    const std::array<int, 5> boundaries{2000, 2005, 2010, 2015, 2017};
-    const std::array<std::size_t, 4> counts{2, 2, 0, 1};
+    const int boundary_data[] = {2000, 2005, 2010, 2015, 2017};
+    const std::size_t count_data[] = {2, 2, 0, 1};
+    const DynamicArray<int> boundaries(boundary_data, std::size(boundary_data));
+    const DynamicArray<std::size_t> counts(count_data, std::size(count_data));
     const auto& partition = histogram.GetPartition();
     EXPECT_FALSE(partition.include_last_boundary);
     EXPECT_EQ(partition.GetLastIncludedYear(), 2016);
     EXPECT_TRUE(std::equal(partition.boundaries.begin(), partition.boundaries.end(),
                            boundaries.begin(), boundaries.end()));
-    ASSERT_EQ(partition.GetIntervalCount(), counts.size());
-    for (std::size_t index = 0; index < counts.size(); ++index) {
+    ASSERT_EQ(partition.GetIntervalCount(), counts.GetCount());
+    for (std::size_t index = 0; index < counts.GetCount(); ++index) {
         SCOPED_TRACE(index);
         EXPECT_EQ(histogram.GetFrequency(index), counts[index]);
     }

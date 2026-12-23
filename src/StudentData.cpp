@@ -1,24 +1,31 @@
 #include "types/StudentData.hpp"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <iterator>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <random>
 #include <utility>
+
+#include "lab2_files/DynamicArray.hpp"
 
 namespace {
 
 struct NamePool {
-    std::array<const char*, 10> first_names;
-    std::array<const char*, 10> last_names;
-    std::array<const char*, 10> patronymics;
+    DynamicArray<const char*> first_names;
+    DynamicArray<const char*> last_names;
+    DynamicArray<const char*> patronymics;
+
+    template <std::size_t N>
+    NamePool(const char* const (&first)[N], const char* const (&last)[N],
+             const char* const (&patronymic)[N])
+        : first_names(first, N), last_names(last, N), patronymics(patronymic, N) {}
 };
 
-constexpr NamePool kNamePools[] = {
+const NamePool kNamePools[] = {
     {{"Александр", "Артём", "Даниил", "Дмитрий", "Иван",
       "Кирилл", "Максим", "Михаил", "Никита", "Павел"},
      {"Иванов", "Петров", "Сидоров", "Смирнов", "Кузнецов",
@@ -34,7 +41,8 @@ constexpr NamePool kNamePools[] = {
 };
 
 constexpr const char* kGroups[] = {
-    "Б21-202", "Б22-303", "Б23-504", "Б24-101", "Б25-527", "Б25-517", "Б25-507"
+    "Б21-202", "Б22-303", "Б23-504", "Б24-101", "Б25-527", "Б25-517", "Б25-507",
+    "Б24-511", "Б24-544", "С23-712", "Б23-327", "Б26-501",
 };
 
 bool HasDigit(std::string_view token) {
@@ -134,10 +142,10 @@ MutableArraySequence<Student> GenerateStudents(std::size_t count, int first_year
     students.Reserve(count);
     std::uniform_int_distribution<int> year(first_year, last_year);
     std::uniform_int_distribution<std::size_t> pool_index(0, std::size(kNamePools) - 1);
-    std::uniform_int_distribution<std::size_t> name_index(0, kNamePools[0].first_names.size() - 1);
     std::uniform_int_distribution<std::size_t> group_index(0, std::size(kGroups) - 1);
     for (std::size_t i = 0; i < count; ++i) {
         const auto& pool = kNamePools[pool_index(random)];
+        std::uniform_int_distribution<std::size_t> name_index(0, pool.first_names.GetCount() - 1);
         const auto last_name = pool.last_names[name_index(random)];
         const auto first_name = pool.first_names[name_index(random)];
         const auto patronymic = pool.patronymics[name_index(random)];

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <iosfwd>
 
 #include "histogram/Histogram.hpp"
+#include "lab2_files/DynamicArray.hpp"
 
 enum class InputOrder { kAscending, kDescending, kShuffled };
 
@@ -19,7 +19,7 @@ struct BenchmarkRow {
 struct BenchmarkResult {
     HistogramSettings settings;
     std::size_t student_count;
-    std::array<BenchmarkRow, 3> rows;
+    DynamicArray<BenchmarkRow> rows{3};
 };
 
 BenchmarkResult RunBenchmark(const Sequence<Student>& students,

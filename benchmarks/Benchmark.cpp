@@ -55,8 +55,8 @@ bool SameHistogram(const Histogram& first, const Histogram& second) {
 BenchmarkRow MeasureOrder(const Sequence<Student>& students,
                           const HistogramSettings& settings,
                           InputOrder order) {
-    std::array<double, kBenchmarkRuns> avl_times{};
-    std::array<double, kBenchmarkRuns> hash_times{};
+    DynamicArray<double> avl_times(kBenchmarkRuns);
+    DynamicArray<double> hash_times(kBenchmarkRuns);
 
     for (std::size_t i = 0; i < kBenchmarkRuns; ++i) {
         const bool avl_first = i % 2 == 0;
@@ -95,26 +95,27 @@ BenchmarkResult RunBenchmark(const Sequence<Student>& students,
     MutableArraySequence<Student> ordered(students);
     const auto student_count = ordered.GetLength();
     const bool can_reorder = student_count > 1;
+    BenchmarkResult result{settings, student_count};
 
     if (can_reorder) {
         std::sort(ordered.begin(), ordered.end(), [](const Student& a, const Student& b) {
             return a.birth_year < b.birth_year;
         });
     }
-    const auto ascending = MeasureOrder(ordered, settings, InputOrder::kAscending);
+    result.rows[0] = MeasureOrder(ordered, settings, InputOrder::kAscending);
 
     if (can_reorder) {
         std::reverse(ordered.begin(), ordered.end());
     }
-    const auto descending = MeasureOrder(ordered, settings, InputOrder::kDescending);
+    result.rows[1] = MeasureOrder(ordered, settings, InputOrder::kDescending);
 
     if (can_reorder) {
         std::mt19937 random{42};
         std::shuffle(ordered.begin(), ordered.end(), random);
     }
-    const auto shuffled = MeasureOrder(ordered, settings, InputOrder::kShuffled);
+    result.rows[2] = MeasureOrder(ordered, settings, InputOrder::kShuffled);
 
-    return {settings, student_count, {ascending, descending, shuffled}};
+    return result;
 }
 
 void WriteBenchmarkCsv(std::ostream& output, const BenchmarkResult& result) {

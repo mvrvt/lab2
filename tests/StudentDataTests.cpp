@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <iterator>
 #include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <unordered_set>
 
+#include "lab2_files/DynamicArray.hpp"
 #include "types/StudentData.hpp"
 
 TEST(StudentDataTest, ReadsNamedStudentsAndPreservesYearOnlyInput) {
@@ -62,14 +64,16 @@ TEST(StudentDataTest, GeneratesAndRoundTripsCompleteStudentRecords) {
 }
 
 TEST(StudentDataTest, GeneratesConsistentNames) {
-    const std::unordered_set<std::string> female_names{
+    const std::string female_name_data[] = {
         "Алина", "Анна", "Варвара", "Виктория", "Дарья", "Екатерина", "Мария",
         "Полина", "София", "Юлия"
     };
+    const DynamicArray<std::string> female_names(female_name_data, std::size(female_name_data));
     std::mt19937 random{42};
     const auto students = GenerateStudents(1000, 2004, 2007, random);
     for (const auto& student : students) {
-        const bool female = female_names.count(student.first_name) != 0;
+        const bool female = std::find(female_names.begin(), female_names.end(),
+                                      student.first_name) != female_names.end();
         const std::string surname_ending = "а";
         ASSERT_GE(student.last_name.size(), surname_ending.size());
         EXPECT_EQ(student.last_name.substr(student.last_name.size() - surname_ending.size()) ==

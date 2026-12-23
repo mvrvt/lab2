@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -12,11 +13,13 @@
 
 namespace {
 
-const BenchmarkResult kExampleResult{{2000, 2016, 5}, 5, {{
+const BenchmarkRow kExampleRows[] = {
     {InputOrder::kAscending, 1.25, 0.625},
     {InputOrder::kDescending, 2.5, 0.75},
     {InputOrder::kShuffled, 3.5, 1.0},
-}}};
+};
+const BenchmarkResult kExampleResult{{2000, 2016, 5}, 5,
+                                    {kExampleRows, std::size(kExampleRows)}};
 
 TEST(BenchmarkTest, ComparesThreeOrdersAndPreservesInput) {
     const Student data[] = {
@@ -28,6 +31,7 @@ TEST(BenchmarkTest, ComparesThreeOrdersAndPreservesInput) {
     const auto result = RunBenchmark(students, {2000, 2016, 5});
 
     EXPECT_EQ(result.student_count, 5U);
+    ASSERT_EQ(result.rows.GetCount(), 3U);
     EXPECT_EQ(result.rows[0].order, InputOrder::kAscending);
     EXPECT_EQ(result.rows[1].order, InputOrder::kDescending);
     EXPECT_EQ(result.rows[2].order, InputOrder::kShuffled);
