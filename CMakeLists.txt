@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.27)
 project(Lab2 LANGUAGES CXX)
 
-add_library(lab2_core src/Histogram.cpp src/StudentData.cpp benchmarks/Benchmark.cpp)
+add_library(lab2_core src/Histogram.cpp src/IntervalHistogram.cpp src/StudentData.cpp
+    src/HttpAnalyzer.cpp benchmarks/Benchmark.cpp)
 target_compile_features(lab2_core PUBLIC cxx_std_17)
 target_include_directories(lab2_core PUBLIC include benchmarks)
 
@@ -12,7 +13,8 @@ if(LAB2_BUILD_GUI)
     if(NOT LAB2_GNUPLOT_EXECUTABLE)
         set(LAB2_GNUPLOT_EXECUTABLE gnuplot)
     endif()
-    add_executable(lab2 MACOSX_BUNDLE src/main.cpp src/ui/MainFrame.cpp)
+    add_executable(lab2 MACOSX_BUNDLE src/main.cpp src/ui/MainFrame.cpp src/ui/HttpDialog.cpp
+        src/ui/BenchmarkExport.cpp)
     target_link_libraries(lab2 PRIVATE lab2_core wxWidgets::wxWidgets)
     target_compile_definitions(lab2 PRIVATE
         LAB2_BENCHMARK_DIR="${CMAKE_CURRENT_SOURCE_DIR}/benchmarks"
@@ -45,6 +47,7 @@ if(BUILD_TESTING)
         tests/HistogramTests.cpp
         tests/BenchmarkTests.cpp
         tests/StudentDataTests.cpp
+        tests/HttpAnalyzerTests.cpp
     )
     target_link_libraries(lab2_tests PRIVATE lab2_core GTest::gtest_main)
 

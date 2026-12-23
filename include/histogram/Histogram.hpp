@@ -1,20 +1,20 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 #include <optional>
+#include <utility>
 
-#include "dictionary/IDictionary.hpp"
-#include "lab2_files/DynamicArray.hpp"
-#include "lab2_files/Sequence.hpp"
+#include "histogram/IntervalHistogram.hpp"
 #include "types/Person.hpp"
 
-struct YearPartition {
-    DynamicArray<int> boundaries;
-    bool include_last_boundary = false;
+struct YearPartition : IntervalPartition {
+    YearPartition() = default;
+    YearPartition(DynamicArray<int> bounds, bool include_last = false)
+        : IntervalPartition{std::move(bounds), include_last} {}
+    explicit YearPartition(IntervalPartition partition)
+        : IntervalPartition(std::move(partition)) {}
 
-    std::size_t GetIntervalCount() const;
-    int GetLastIncludedYear() const;
+    int GetLastIncludedYear() const { return GetLastIncludedValue(); }
 };
 
 struct HistogramSettings {
@@ -24,9 +24,7 @@ struct HistogramSettings {
     std::optional<YearPartition> custom_partition = std::nullopt; 
 };
 
-enum class HistogramBackend { kAvl, kHash };
-
-using HistogramCounts = IDictionary<std::size_t, std::size_t>;
+using HistogramBackend = DictionaryBackend;
 
 class Histogram {
 public:
@@ -39,8 +37,7 @@ public:
 
 private:
     YearPartition partition_;
-    std::unique_ptr<HistogramCounts> counts_;
-    std::size_t outside_count_ = 0;
+    IntervalCounts counts_;
 };
 
 YearPartition BuildYearPartition(const HistogramSettings& settings);

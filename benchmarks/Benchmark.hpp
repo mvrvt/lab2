@@ -3,12 +3,11 @@
 #include <cstddef>
 #include <iosfwd>
 
+#include "DictionaryBenchmark.hpp"
 #include "histogram/Histogram.hpp"
 #include "lab2_files/DynamicArray.hpp"
 
 enum class InputOrder { kAscending, kDescending, kShuffled };
-
-inline constexpr std::size_t kBenchmarkRuns = 7;
 
 struct BenchmarkRow {
     InputOrder order;

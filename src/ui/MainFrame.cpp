@@ -1,10 +1,12 @@
 #include "MainFrame.hpp"
+#include "BenchmarkExport.hpp"
+#include "HistogramView.hpp"
+#include "HttpDialog.hpp"
 
 #include "Benchmark.hpp"
 #include "types/StudentData.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -17,9 +19,6 @@
 #include <wx/choice.h>
 #include <wx/dialog.h>
 #include <wx/dnd.h>
-#include <wx/file.h>
-#include <wx/gauge.h>
-#include <wx/log.h>
 #include <wx/msgdlg.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
@@ -68,56 +67,9 @@ private:
 };
 
 std::filesystem::path ExportBenchmark(const BenchmarkResult& result) {
-    const auto directory = std::filesystem::u8path(LAB2_BENCHMARK_DIR);
-    auto csv_path = directory / "benchmark.csv";
-    auto png_path = directory / "benchmark.png";
-    for (std::size_t number = 2; std::filesystem::exists(csv_path) ||
-                                 std::filesystem::exists(png_path); ++number) {
-        const auto name = "benchmark-" + std::to_string(number);
-        csv_path = directory / (name + ".csv");
-        png_path = directory / (name + ".png");
-    }
-
     std::ostringstream output;
     WriteBenchmarkCsv(output, result);
-    const auto csv = output.str();
-    const auto csv_name = csv_path.u8string();
-
-    const wxLogNull suppress_wx_errors;
-    wxFile file;
-    if (!file.Create(wxString::FromUTF8(csv_name), false)) {
-        throw std::runtime_error("Не удалось создать CSV\n" + csv_name);
-    }
-    const auto bytes_written = file.Write(csv.data(), csv.size());
-    if (!file.Close() || bytes_written != csv.size()) {
-        std::error_code cleanup_error;
-        std::filesystem::remove(csv_path, cleanup_error);
-        throw std::runtime_error("Не удалось записать CSV\n" + csv_name);
-    }
-
-    const auto script_path = directory / "plot-benchmark.gp";
-    if (!std::filesystem::is_regular_file(script_path)) {
-        throw std::runtime_error("CSV сохранён. Не найден скрипт\n" + script_path.u8string());
-    }
-
-    const auto executable_arg = wxString::FromUTF8(LAB2_GNUPLOT_EXECUTABLE).ToStdWstring();
-    const auto script_arg = wxString::FromUTF8(script_path.u8string()).ToStdWstring();
-    const auto csv_arg = wxString::FromUTF8(csv_name).ToStdWstring();
-    const auto png_arg = wxString::FromUTF8(png_path.u8string()).ToStdWstring();
-    const wchar_t* const command[] = {
-        executable_arg.c_str(), L"-c", script_arg.c_str(), csv_arg.c_str(), png_arg.c_str(), nullptr
-    };
-    const auto exit_code = wxExecute(command, wxEXEC_BLOCK);
-    if (exit_code == -1) {
-        throw std::runtime_error("Не удалось запустить Gnuplot. CSV сохранён\n" + csv_name);
-    }
-    if (exit_code != 0 || !std::filesystem::is_regular_file(png_path)) {
-        std::error_code cleanup_error;
-        std::filesystem::remove(png_path, cleanup_error);
-        throw std::runtime_error("Gnuplot не создал график. CSV сохранён\n" + csv_name);
-    }
-
-    return png_path;
+    return ExportBenchmarkFiles(output.str(), "benchmark", "plot-benchmark.gp");
 }
 
 void ShowBenchmark(wxWindow* parent, const BenchmarkResult& result, const wxString& source) {
@@ -286,7 +238,11 @@ MainFrame::MainFrame()
 
     layout->Add(inputs, 3, wxEXPAND | wxALL, 12);
     layout->Add(output, 2, wxEXPAND | wxALL, 12);
-    panel->SetSizer(layout);
+    auto* page = new wxBoxSizer(wxVERTICAL);
+    auto* http_analyzer = new wxButton(panel, wxID_ANY, wxString::FromUTF8("Анализ HTTP-запросов…"));
+    page->Add(http_analyzer, 0, wxALIGN_RIGHT | wxLEFT | wxRIGHT | wxTOP, 12);
+    page->Add(layout, 1, wxEXPAND);
+    panel->SetSizer(page);
 
     auto* frame_sizer = new wxBoxSizer(wxVERTICAL);
     frame_sizer->Add(panel, 1, wxEXPAND);
@@ -307,6 +263,10 @@ MainFrame::MainFrame()
     compare->Bind(wxEVT_BUTTON, &MainFrame::OnCompare, this);
     compare_file->Bind(wxEVT_BUTTON, &MainFrame::OnCompareFile, this);
     benchmark_file_->Bind(wxEVT_TEXT_ENTER, &MainFrame::OnCompareFile, this);
+    http_analyzer->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        HttpDialog dialog(this);
+        dialog.ShowModal();
+    });
 }
 
 HistogramSettings MainFrame::ReadSettings() const {
@@ -412,39 +372,7 @@ void MainFrame::CompareStudents(const Sequence<Student>& students, const wxStrin
 }
 
 void MainFrame::ShowHistogram(const Histogram& histogram) {
-    wxSizer* rows = chart_->GetSizer();
-    rows->Clear(true);
-    std::size_t highest = 1;
-    std::size_t included = 0;
-
-    const auto& partition = histogram.GetPartition();
-    const auto interval_count = partition.GetIntervalCount();
-    for (std::size_t index = 0; index < interval_count; ++index) {
-        const auto count = histogram.GetFrequency(index);
-        highest = std::max(highest, count);
-        included += count;
-    }
-
-    const int bar_scale = 1000;
-    for (std::size_t index = 0; index < interval_count; ++index) {
-        const auto count = histogram.GetFrequency(index);
-        const bool closed = partition.include_last_boundary && index + 1 == interval_count;
-        const auto label = wxString::Format("[%d, %d", partition.boundaries[index],
-                                           partition.boundaries[index + 1]) + (closed ? "]" : ")");
-        rows->Add(new wxStaticText(chart_, wxID_ANY, label), 0, wxALIGN_CENTER_VERTICAL);
-
-        auto* bar = new wxGauge(chart_, wxID_ANY, bar_scale);
-        const double fraction = static_cast<double>(count) / static_cast<double>(highest);
-        bar->SetValue(static_cast<int>(std::ceil(fraction * bar_scale)));
-        rows->Add(bar, 0, wxEXPAND);
-
-        const auto count_text = wxString::Format("%llu", static_cast<unsigned long long>(count));
-        rows->Add(new wxStaticText(chart_, wxID_ANY, count_text), 0, wxALIGN_CENTER_VERTICAL);
-    }
-
-    chart_->FitInside();
-    chart_->Scroll(0, 0);
-    chart_->Layout();
+    const auto included = DrawHistogram(*chart_, histogram);
     SetStatusText(wxString::Format(wxString::FromUTF8("В интервалах %llu   |   Вне диапазона %llu"),
         static_cast<unsigned long long>(included),
         static_cast<unsigned long long>(histogram.GetOutsideCount())));

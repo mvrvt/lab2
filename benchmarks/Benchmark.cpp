@@ -1,82 +1,23 @@
 #include "Benchmark.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <iomanip>
 #include <locale>
 #include <random>
 #include <sstream>
 #include <stdexcept>
-#include <utility>
 
 #include "lab2_files/ArraySequence.hpp"
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
-struct TimedHistogram {
-    Histogram histogram;
-    double microseconds;
-};
-
-TimedHistogram TimeBuild(const Sequence<Student>& students,
-                         const HistogramSettings& settings,
-                         HistogramBackend backend) {
-    const auto start = Clock::now();
-    Histogram histogram(students, settings, backend);
-    const auto finish = Clock::now();
-
-    const auto elapsed = std::chrono::duration<double, std::micro>(finish - start);
-    return {std::move(histogram), elapsed.count()};
-}
-
-bool SameHistogram(const Histogram& first, const Histogram& second) {
-    const auto& first_partition = first.GetPartition();
-    const auto& second_partition = second.GetPartition();
-    const auto interval_count = first_partition.GetIntervalCount();
-    if (first.GetOutsideCount() != second.GetOutsideCount() ||
-        first_partition.include_last_boundary != second_partition.include_last_boundary ||
-        interval_count != second_partition.GetIntervalCount()) {
-        return false;
-    }
-    if (!std::equal(first_partition.boundaries.begin(), first_partition.boundaries.end(),
-                    second_partition.boundaries.begin(), second_partition.boundaries.end())) {
-        return false;
-    }
-    for (std::size_t i = 0; i < interval_count; ++i) {
-        if (first.GetFrequency(i) != second.GetFrequency(i)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 BenchmarkRow MeasureOrder(const Sequence<Student>& students,
                           const HistogramSettings& settings,
                           InputOrder order) {
-    DynamicArray<double> avl_times(kBenchmarkRuns);
-    DynamicArray<double> hash_times(kBenchmarkRuns);
-
-    for (std::size_t i = 0; i < kBenchmarkRuns; ++i) {
-        const bool avl_first = i % 2 == 0;
-        const auto first_backend = avl_first ? HistogramBackend::kAvl : HistogramBackend::kHash;
-        const auto second_backend = avl_first ? HistogramBackend::kHash : HistogramBackend::kAvl;
-
-        const auto first = TimeBuild(students, settings, first_backend);
-        const auto second = TimeBuild(students, settings, second_backend);
-        if (!SameHistogram(first.histogram, second.histogram)) {
-            throw std::logic_error("Словари дали разные результаты");
-        }
-
-        avl_times[i] = avl_first ? first.microseconds : second.microseconds;
-        hash_times[i] = avl_first ? second.microseconds : first.microseconds;
-    }
-
-    std::sort(avl_times.begin(), avl_times.end());
-    std::sort(hash_times.begin(), hash_times.end());
-    const std::size_t middle = kBenchmarkRuns / 2;
-    return {order, avl_times[middle], hash_times[middle]};
+    const auto timings = CompareDictionaryBackends([&](DictionaryBackend backend) {
+        return Histogram(students, settings, backend);
+    }, SameHistogram<Histogram>);
+    return {order, timings.avl_us, timings.hash_us};
 }
 
 const char* CsvOrder(InputOrder order) {
